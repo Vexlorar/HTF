@@ -19,4 +19,4 @@ jobs:
       - run: pip install numpy pillow opencv-python-headless
       - run: gh release download media -p "$NAME.input" -O input.video
       - run: python ascii.py bake input.video "$NAME"
-      - run: gh release upload media "$NAME.eyes" --clobber
+      - run: gh release upload media "$NAME.mp4" --clobber

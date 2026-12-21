@@ -22,7 +22,7 @@ case "$1" in
     [ -n "$run" ] || { echo "রান পাওয়া যায়নি, GitHub-এ Actions দেখুন"; exit 1; }
     gh run watch "$run" --exit-status
     echo "হয়ে গেছে। চালান: eyes play $name" ;;
-  play) get "$2.eyes"; python "$APP/ascii.py" play "$OUT/$2.eyes" ;;
+  play) get "$2.mp4"; termux-open "$OUT/$2.mp4" ;;
   mp4)  get "$2.mp4"; cp "$OUT/$2.mp4" "$HOME/storage/downloads/"; termux-open "$HOME/storage/downloads/$2.mp4" ;;
   list) gh release view media --json assets -q '.assets[].name' | sed -n 's/\.eyes$//p' ;;
   *) echo "eyes make <ভিডিও> | eyes play <নাম> | eyes mp4 <নাম> | eyes list" ;;
