@@ -1,0 +1,22 @@
+name: render
+run-name: render ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      name: {required: true}
+      id: {required: true}
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    env:
+      NAME: ${{ inputs.name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: pip install numpy pillow opencv-python-headless
+      - run: gh release download media -p "$NAME.input" -O input.video
+      - run: python ascii.py bake input.video "$NAME"
+      - run: gh release upload media "$NAME.eyes" "$NAME.mp4" --clobber

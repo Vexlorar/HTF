@@ -1,0 +1,29 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# eyes make <video> | eyes play <name> | eyes mp4 <name> | eyes list
+set -e
+APP="$HOME/eyes-app"; OUT="$APP/out"; mkdir -p "$OUT"; cd "$APP"
+get() { [ -f "$OUT/$1" ] || gh release download media -p "$1" -D "$OUT"; }
+case "$1" in
+  make)
+    f="$2"; [ -f "$f" ] || f="/storage/016F-DFDA/c/full/$2"; [ -f "$f" ] || f="/storage/016F-DFDA/c/full/vid/$2"; [ -f "$f" ] || f="$HOME/storage/downloads/$2"
+    [ -f "$f" ] || { echo "ভিডিও পাওয়া যায়নি: $2"; exit 1; }
+    name=$(basename "${f%.*}" | tr -c 'A-Za-z0-9_\n-' '_'); id="$name-$(date +%s)"
+    cp "$f" "$OUT/$name.input"
+    gh release upload media "$OUT/$name.input" --clobber
+    rm "$OUT/$name.input" "$OUT/$name.eyes" "$OUT/$name.mp4" 2>/dev/null || true
+    gh workflow run render.yml -f name="$name" -f id="$id"
+    echo "GitHub রেন্ডার করছে..."
+    run=""
+    for i in $(seq 30); do
+      sleep 4
+      run=$(gh run list -w render.yml --json databaseId,displayTitle -q ".[]|select(.displayTitle==\"render $id\")|.databaseId")
+      [ -n "$run" ] && break
+    done
+    [ -n "$run" ] || { echo "রান পাওয়া যায়নি, GitHub-এ Actions দেখুন"; exit 1; }
+    gh run watch "$run" --exit-status
+    echo "হয়ে গেছে। চালান: eyes play $name" ;;
+  play) get "$2.eyes"; python "$APP/ascii.py" play "$OUT/$2.eyes" ;;
+  mp4)  get "$2.mp4"; cp "$OUT/$2.mp4" "$HOME/storage/downloads/"; termux-open "$HOME/storage/downloads/$2.mp4" ;;
+  list) gh release view media --json assets -q '.assets[].name' | sed -n 's/\.eyes$//p' ;;
+  *) echo "eyes make <ভিডিও> | eyes play <নাম> | eyes mp4 <নাম> | eyes list" ;;
+esac
