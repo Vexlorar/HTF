@@ -1,29 +1,28 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# eyes make <video> | eyes play <name> | eyes mp4 <name> | eyes list
 set -e
-APP="$HOME/eyes-app"; OUT="$APP/out"; mkdir -p "$OUT"; cd "$APP"
-get() { [ -f "$OUT/$1" ] || gh release download media -p "$1" -D "$OUT"; }
+APP="$HOME/eyes-app"; OUT="$APP/out"; mkdir -p "$OUT"; REPO="Vexlorar/HTF"
+get() { curl -fsSL "https://github.com/$REPO/releases/download/media/$1" -o "$OUT/$1.tmp" 2>/dev/null && mv "$OUT/$1.tmp" "$OUT/$1" || rm -f "$OUT/$1.tmp"; [ -f "$OUT/$1" ] || { echo "Not found: $1"; exit 1; }; }
+boot() { python -c 'import sys,time,random,shutil
+w=sys.stdout.write; r=random.Random(); g="0123456789ABCDEF.:-=+*#%@/\\|<>"
+w("\033[?1049h\033[?25l\033[48;2;0;0;0m\033[2J\033[38;2;0;255;136m")
+try:
+ for i,s in enumerate(["[SAYEM-CORE] BOOTING ENGINE v2.4...","[MEM] ALLOCATING BUFFER 0x7FA800... OK","[GPU] LOADING GLYPH SHADERS... OK","[IO]  SYNCING STREAM... OK","[RUN] LAUNCHING FULLSCREEN RENDER..."]):
+  tw,_=shutil.get_terminal_size(); w(f"\033[{i+1};1H{s[:max(10,tw-1)]}"); sys.stdout.flush(); time.sleep(0.2)
+ for k in range(32):
+  tw,th=shutil.get_terminal_size(); row=min(th,7+k%max(1,th-6)); c="\033[38;2;245;224;208m" if k>22 else "\033[38;2;0;220;120m"
+  ln=f"0x{r.randint(0x100000,0xFFFFFF):06X} "+"".join(r.choice(g) for _ in range(max(4,tw-16)))
+  w(f"{c}\033[{row};1H{ln[:max(10,tw-1)]}"); sys.stdout.flush(); time.sleep(0.05)
+ w("\033[2J"); sys.stdout.flush()
+except KeyboardInterrupt: w("\033[0m\033[?25h\033[?1049l"); sys.exit(1)'; }
 case "$1" in
-  make)
-    f="$2"; [ -f "$f" ] || f="/storage/016F-DFDA/c/full/$2"; [ -f "$f" ] || f="/storage/016F-DFDA/c/full/vid/$2"; [ -f "$f" ] || f="$HOME/storage/downloads/$2"
-    [ -f "$f" ] || { echo "ভিডিও পাওয়া যায়নি: $2"; exit 1; }
+  make) cd "$APP"; f="$2"; for p in "$f" "$HOME/storage/downloads/$2" "/storage/016F-DFDA/c/full/$2" "/storage/016F-DFDA/c/full/vid/$2"; do [ -f "$p" ] && { f="$p"; break; }; done
+    [ -f "$f" ] || { echo "File not found: $2"; exit 1; }
     name=$(basename "${f%.*}" | tr -c 'A-Za-z0-9_\n-' '_'); id="$name-$(date +%s)"
-    cp "$f" "$OUT/$name.input"
-    gh release upload media "$OUT/$name.input" --clobber
-    rm "$OUT/$name.input" "$OUT/$name.eyes" "$OUT/$name.mp4" 2>/dev/null || true
-    gh workflow run render.yml -f name="$name" -f id="$id"
-    echo "GitHub রেন্ডার করছে..."
-    run=""
-    for i in $(seq 30); do
-      sleep 4
-      run=$(gh run list -w render.yml --json databaseId,displayTitle -q ".[]|select(.displayTitle==\"render $id\")|.databaseId")
-      [ -n "$run" ] && break
-    done
-    [ -n "$run" ] || { echo "রান পাওয়া যায়নি, GitHub-এ Actions দেখুন"; exit 1; }
-    gh run watch "$run" --exit-status
-    echo "হয়ে গেছে। চালান: eyes play $name" ;;
-  play) get "$2.mp4"; termux-open "$OUT/$2.mp4" ;;
-  mp4)  get "$2.mp4"; cp "$OUT/$2.mp4" "$HOME/storage/downloads/"; termux-open "$HOME/storage/downloads/$2.mp4" ;;
-  list) gh release view media --json assets -q '.assets[].name' | sed -n 's/\.eyes$//p' ;;
-  *) echo "eyes make <ভিডিও> | eyes play <নাম> | eyes mp4 <নাম> | eyes list" ;;
+    cp "$f" "$OUT/$name.input" && gh release upload media "$OUT/$name.input" --clobber && rm -f "$OUT/$name.input" "$OUT/$name.eyes"
+    gh workflow run render.yml -f name="$name" -f id="$id"; echo "Rendering on GitHub..."
+    for i in $(seq 30); do sleep 4; run=$(gh run list -w render.yml --json databaseId,displayTitle -q ".[]|select(.displayTitle==\"render $id\")|.databaseId"); [ -n "$run" ] && break; done
+    [ -n "$run" ] || { echo "Run not found"; exit 1; }; gh run watch "$run" --exit-status; echo "Done: eyes play $name" ;;
+  play) get "$2.eyes"; boot; python "$APP/ascii.py" play "$OUT/$2.eyes" ;;
+  list) curl -fsSL "https://api.github.com/repos/$REPO/releases/tags/media" | python -c "import sys,json;[print(a['name'][:-5]) for a in json.load(sys.stdin).get('assets',[]) if a['name'].endswith('.eyes')]" ;;
+  *) echo "Usage: eyes make <video> | eyes play <name> | eyes list" ;;
 esac
